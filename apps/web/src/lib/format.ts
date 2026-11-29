@@ -1,4 +1,4 @@
-import { clampForDisplay, type CourseSolveResult, type Decimals } from '@watif/engine';
+import { clampForDisplay, type Decimals, type SolveOutcome } from '@watif/engine';
 
 /** Display a raw engine percent: clamped to [0, 100], "—" when there is no value. */
 export function pct(n: number | null | undefined, decimals: Decimals): string {
@@ -7,7 +7,7 @@ export function pct(n: number | null | undefined, decimals: Decimals): string {
 }
 
 /** Plain-language copy for each solver status (PRD "Course target solver" table). */
-export function solveCopy(r: CourseSolveResult, decimals: Decimals, scope: string): string {
+export function solveCopy(r: SolveOutcome, decimals: Decimals, scope: string): string {
   switch (r.status) {
     case 'secured':
       return 'Locked in, even with 0 on everything left.';

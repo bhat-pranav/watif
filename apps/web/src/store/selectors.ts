@@ -2,6 +2,7 @@ import {
   clampForDisplay,
   evaluateCourse,
   solveCourse,
+  solveTerm,
   termAverage,
   type CourseEvaluation,
 } from '@watif/engine';
@@ -40,6 +41,23 @@ export function assumedFor(course: Course, evaluation: CourseEvaluation, item: I
   if (item.assumedOverride !== undefined) return item.assumedOverride;
   if (course.assumption.mode === 'fixed') return course.assumption.value;
   return evaluation.current ?? course.assumption.fallback;
+}
+
+/**
+ * Per-course grades exactly as the term average counts them (locks applied, capped to 0..100,
+ * excluded courses null), so a GPA built from them cannot disagree with the dashboard average.
+ */
+export function termCourseGrades(
+  courses: readonly Course[],
+  term: Term,
+): { units: number; grade: number | null }[] {
+  const solved = solveTerm({
+    courses,
+    lockedCourses: term.lockedCourses,
+    target: 0,
+    mode: 'uniformItem',
+  });
+  return solved.courses.map((e) => ({ units: e.units, grade: e.grade }));
 }
 
 export interface TermSummary {

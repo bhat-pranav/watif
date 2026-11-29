@@ -1,28 +1,75 @@
 import { evaluateCourse } from '@watif/engine';
-import { courseInvariantIssues, type Course, type Settings } from '@watif/schema';
+import { ShareCodecError, courseInvariantIssues, type Course, type Settings } from '@watif/schema';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { NotFound } from '../components/AppShell';
 import { Flash } from '../components/Flash';
 import { ScoreInput, scoreText } from '../components/ScoreInput';
 import { TargetSheet } from '../components/TargetSheet';
 import { pct } from '../lib/format';
+import { ruleText } from '../lib/ruleText';
+import { makeShareLink } from '../lib/shareLink';
 import { useStore } from '../store';
 import { assumedFor } from '../store/selectors';
 
-function ruleText(course: Course, rule: Course['rules'][number]): string {
-  const name = (id: string) => course.components.find((k) => k.id === id)?.name ?? 'a component';
-  switch (rule.type) {
-    case 'bestOf': {
-      const n = course.components.find((k) => k.id === rule.componentId)?.items.length ?? 0;
-      return `Only your best ${rule.keep} of ${n} in ${name(rule.componentId)} count.`;
+function ShareStructure({ course }: { course: Course }) {
+  const termName = useStore((s) => s.terms.find((t) => t.id === course.termId)?.name);
+  const [link, setLink] = useState('');
+  const [message, setMessage] = useState('');
+
+  function create() {
+    try {
+      setLink(makeShareLink(course, termName, window.location.origin));
+      setMessage('');
+    } catch (e) {
+      setLink('');
+      setMessage(
+        e instanceof ShareCodecError
+          ? e.message
+          : 'This course cannot be shared as a link. Check for very long names.',
+      );
     }
-    case 'replaceIfHigher':
-      return `${name(rule.source)} replaces ${name(rule.target)} if it is higher.`;
-    case 'passRequirement':
-      return `You must score at least ${rule.minPercent}% on ${rule.componentIds.map(name).join(', ')}.`;
-    case 'weightTransfer':
-      return `Weight of ${name(rule.from)} moves to ${rule.to.map(name).join(', ')}.`;
   }
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setMessage('Link copied.');
+    } catch {
+      setMessage('Copy failed. Select the link and copy it by hand.');
+    }
+  }
+
+  return (
+    <section aria-label="Share structure" className="flex flex-col gap-2 text-sm">
+      <h2 className="font-semibold">Share structure</h2>
+      <p className="text-neutral-600">
+        Components, weights and rules only. No grades, targets or notes are included.
+      </p>
+      {link === '' ? (
+        <button className="self-start rounded border border-neutral-400 px-3 py-2" onClick={create}>
+          Create share link
+        </button>
+      ) : (
+        <>
+          <input
+            readOnly
+            aria-label="Share link"
+            value={link}
+            onFocus={(e) => e.currentTarget.select()}
+            className="w-full rounded border border-neutral-300 p-2 text-base"
+          />
+          <button
+            className="self-start rounded border border-neutral-400 px-3 py-2"
+            onClick={() => void copy()}
+          >
+            Copy link
+          </button>
+        </>
+      )}
+      {message && <p role="status">{message}</p>}
+    </section>
+  );
 }
 
 function Stat({ label, text }: { label: string; text: string }) {
@@ -154,6 +201,8 @@ function CourseView({ course, settings }: { course: Course; settings: Settings }
       )}
 
       <TargetSheet course={course} settings={settings} />
+
+      <ShareStructure course={course} />
 
       <button
         className="self-start text-sm text-red-800 underline"
