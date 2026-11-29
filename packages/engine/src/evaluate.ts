@@ -78,10 +78,18 @@ export function evaluateCourse(course: Course): CourseEvaluation {
  * does not move with x). Monotone non-decreasing in x. Raw (unclamped).
  */
 export function projectWithFreeSet(course: Course, free: ReadonlySet<ID>, x: number): number {
+  return courseObjective(course, free)(x);
+}
+
+/**
+ * f(x) as a reusable closure: prepares the course and its assumed values once, so solvers can
+ * evaluate it many times cheaply. Same semantics as projectWithFreeSet.
+ */
+export function courseObjective(course: Course, free: ReadonlySet<ID>): (x: number) => number {
   const prepared = prepareCourse(course);
   const assumed = assumedValue(course, computeCurrent(prepared, course.rules).gradedAverage);
-  return runPipeline(prepared, course.rules, (item) => (free.has(item.id) ? x : assumed(item)))
-    .grade;
+  return (x) =>
+    runPipeline(prepared, course.rules, (item) => (free.has(item.id) ? x : assumed(item))).grade;
 }
 
 /** Display-only clamp to [0, 100]. Solvers always use raw values. */

@@ -2,7 +2,16 @@
 import fc from 'fast-check';
 import type { Course, Rule } from '@watif/schema';
 import { describe, expect, it } from 'vitest';
-import { evaluateCourse, projectWithFreeSet } from '../src/index';
+import {
+  EPS,
+  evaluateCourse,
+  prepareCourse,
+  projectWithFreeSet,
+  solveCourse,
+  solveTerm,
+  termAverage,
+} from '../src/index';
+import { computeCurrent } from '../src/current';
 import { comp, course, type ItemSpec } from './fixtures';
 
 const RUNS = { numRuns: 1000 };
@@ -208,6 +217,193 @@ describe('engine properties', () => {
           c.assumption.mode === 'fixed' ? c.assumption.value : (gradedAvg ?? c.assumption.fallback);
         const total = rows.reduce((s, x) => s + (x.w * (x.graded ?? assumed)) / 100, 0);
         expect(r.projected).toBeCloseTo(total, 6);
+      }),
+      RUNS,
+    );
+  });
+});
+
+/** Picks a target strictly inside [f(0), f(100)] most of the time, so runs aren't all trivial. */
+const targetBetween = (lo: number, hi: number, u: number) => lo + u * (hi - lo);
+// Uniform on (0, 1) in 0.001 steps: fc.double clusters at 0, which made most runs `secured`.
+const unit = fc.integer({ min: 1, max: 999 }).map((n) => n / 1000);
+
+describe('solver properties (M3)', () => {
+  it('an achievable x meets the target and x - 0.1 does not', () => {
+    fc.assert(
+      fc.property(
+        courseArb(true)
+          .filter((c) => pendingIds(c).length > 0)
+          .chain((c) =>
+            fc.tuple(fc.constant(c), fc.subarray(pendingIds(c), { minLength: 1 }), unit),
+          ),
+        ([c, free, u]) => {
+          const F = new Set(free);
+          const f = (x: number) => projectWithFreeSet(c, F, x);
+          const T = targetBetween(f(0), f(100), u);
+          const r = solveCourse(c, { target: T, free: { kind: 'custom', itemIds: free } });
+          if (f(0) >= T - EPS) expect(r.status).toBe('secured');
+          else if (f(100) < T - EPS) expect(r.status).toBe('impossible');
+          else expect(r.status).toBe('achievable');
+          if (r.status !== 'achievable') return;
+          expect(f(r.required)).toBeGreaterThanOrEqual(T - EPS);
+          expect(f(r.required - 0.1)).toBeLessThan(T);
+          expect(f(r.exact)).toBeGreaterThanOrEqual(T - EPS);
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('no-rule bisection matches the closed form within 0.001', () => {
+    fc.assert(
+      fc.property(
+        courseArb(false)
+          .filter((c) => pendingIds(c).length > 0)
+          .chain((c) =>
+            fc.tuple(fc.constant(c), fc.subarray(pendingIds(c), { minLength: 1 }), unit),
+          ),
+        ([c, free, u]) => {
+          // Closed form x = 100 * (T - E - A) / W_F, from effective item weights.
+          const F = new Set(free);
+          const prepared = prepareCourse(c);
+          const gradedAvg = computeCurrent(prepared, c.rules).gradedAverage;
+          const policy =
+            c.assumption.mode === 'fixed'
+              ? c.assumption.value
+              : (gradedAvg ?? c.assumption.fallback);
+          let E = 0;
+          let A = 0;
+          let WF = 0;
+          for (const k of prepared) {
+            const relSum = k.items.reduce((s, it) => s + it.rel, 0);
+            for (const it of k.items) {
+              const w = relSum > 0 ? (k.weight * it.rel) / relSum : 0;
+              if (it.status === 'graded') E += (w * (it.percent as number)) / 100;
+              else if (F.has(it.id)) WF += w;
+              else A += (w * (it.assumedOverride ?? policy)) / 100;
+            }
+          }
+          const T = targetBetween(E + A, E + A + WF, u);
+          const r = solveCourse(c, { target: T, free: { kind: 'custom', itemIds: free } });
+          if (r.status !== 'achievable' || WF <= EPS) return;
+          const closed = (100 * (T - E - A)) / WF;
+          expect(Math.abs(r.exact - closed)).toBeLessThanOrEqual(0.001);
+        },
+      ),
+      RUNS,
+    );
+  });
+});
+
+/** 1-4 courses with distinct ids, random units, inclusion and locks. */
+const termArb = fc
+  .array(
+    fc.record({
+      c: courseArb(true),
+      units: fc.constantFrom(0.25, 0.5, 0.75, 1),
+      included: fc.oneof(
+        { weight: 4, arbitrary: fc.constant(true) },
+        { weight: 1, arbitrary: fc.constant(false) },
+      ),
+      lock: fc.option(pct, { nil: undefined, freq: 4 }),
+    }),
+    { minLength: 1, maxLength: 4 },
+  )
+  .map((rows) => {
+    const courses: Course[] = rows.map((r, i) => ({
+      ...r.c,
+      id: `c${i}`,
+      units: r.units,
+      includeInAverage: r.included,
+    }));
+    const lockedCourses: Record<string, number> = {};
+    rows.forEach((r, i) => {
+      if (r.lock !== undefined) lockedCourses[`c${i}`] = r.lock;
+    });
+    return { courses, lockedCourses };
+  });
+
+/** At least one included, unlocked course with pending work, so the term solve is non-trivial. */
+const hasFreeCourse = (t: { courses: Course[]; lockedCourses: Record<string, number> }) =>
+  t.courses.some(
+    (c) => c.includeInAverage && !(c.id in t.lockedCourses) && pendingIds(c).length > 0,
+  );
+
+const termPending = (courses: Course[]) =>
+  courses.flatMap((c) => pendingIds(c).map((itemId) => ({ courseId: c.id, itemId })));
+
+describe('term properties (M3)', () => {
+  it('raising a pending item never lowers the projected term average', () => {
+    fc.assert(
+      fc.property(
+        termArb
+          .filter((t) => termPending(t.courses).length > 0)
+          .chain((t) =>
+            fc.tuple(fc.constant(t), fc.constantFrom(...termPending(t.courses)), pct, pct),
+          ),
+        ([t, pick, a, b]) => {
+          const [lo, hi] = a <= b ? [a, b] : [b, a];
+          const at = (v: number) =>
+            termAverage(
+              t.courses.map((c) =>
+                c.id !== pick.courseId
+                  ? c
+                  : {
+                      ...c,
+                      components: c.components.map((k) => ({
+                        ...k,
+                        items: k.items.map((it) =>
+                          it.id === pick.itemId ? { ...it, assumedOverride: v } : it,
+                        ),
+                      })),
+                    },
+              ),
+              t.lockedCourses,
+            );
+          const x = at(lo);
+          const y = at(hi);
+          if (x === null || y === null) {
+            expect(x).toBe(y);
+            return;
+          }
+          expect(x).toBeLessThanOrEqual(y + 1e-9);
+        },
+      ),
+      RUNS,
+    );
+  });
+
+  it('uniform-item term average is monotone in x, and achievable x is the threshold', () => {
+    fc.assert(
+      fc.property(termArb.filter(hasFreeCourse), pct, pct, unit, (t, a, b, u) => {
+        // Term g(x) with every free item at x: locks pin a course, the rest use all pending.
+        const g = (x: number) =>
+          termAverage(
+            t.courses.map((c) => ({
+              ...c,
+              components: c.components.map((k) => ({
+                ...k,
+                items: k.items.map((it) =>
+                  it.status === 'pending' ? { ...it, assumedOverride: x } : it,
+                ),
+              })),
+            })),
+            t.lockedCourses,
+          );
+        const [lo, hi] = a <= b ? [a, b] : [b, a];
+        const gl = g(lo);
+        const gh = g(hi);
+        if (gl === null || gh === null) return;
+        expect(gl).toBeLessThanOrEqual(gh + 1e-9);
+
+        const g0 = g(0) as number;
+        const g100 = g(100) as number;
+        const T = targetBetween(g0, g100, u);
+        const r = solveTerm({ ...t, target: T, mode: 'uniformItem' });
+        if (r.mode !== 'uniformItem' || r.outcome?.status !== 'achievable') return;
+        expect(g(r.outcome.required) as number).toBeGreaterThanOrEqual(T - EPS);
+        expect(g(r.outcome.required - 0.1) as number).toBeLessThan(T);
       }),
       RUNS,
     );

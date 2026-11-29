@@ -63,14 +63,18 @@ export function course(opts: {
   components: ComponentSpec[];
   rules?: Rule[];
   assumption: AssumptionPolicy;
+  id?: string;
+  code?: string;
+  units?: number;
+  includeInAverage?: boolean;
 }): Course {
   return CourseSchema.parse({
-    id: 'c1',
+    id: opts.id ?? 'c1',
     termId: 't1',
     schemaVersion: 1,
-    code: 'TEST 101',
-    units: 0.5,
-    includeInAverage: true,
+    code: opts.code ?? 'TEST 101',
+    units: opts.units ?? 0.5,
+    includeInAverage: opts.includeInAverage ?? true,
     assumption: opts.assumption,
     components: opts.components.map((c) => ({
       id: c.id,

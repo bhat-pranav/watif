@@ -4,10 +4,10 @@
  *
  * M2 asserts current / secured / projected, and checks every PRD required score through the
  * pipeline by pinning the free item with assumedOverride: projected(required) >= T and
- * projected(required - 0.1) < T. Solver statuses and required-score outputs land in M3.
+ * projected(required - 0.1) < T. M3 asserts solver statuses and required scores.
  */
 import { describe, expect, it } from 'vitest';
-import { evaluateCourse } from '../src/index';
+import { evaluateCourse, solveCourse, solveTerm } from '../src/index';
 import { AVG75, comp, course, withOverride } from './fixtures';
 
 const close = (actual: number | null, expected: number) => {
@@ -137,13 +137,62 @@ describe('golden required scores, checked through the pipeline', () => {
   it('G8: 75.0 on the Exam reaches 80', () => expectThreshold(g8, 'exam-0', 75, 80));
 });
 
+function expectRequired(c: ReturnType<typeof course>, target: number, required: number) {
+  const r = solveCourse(c, { target });
+  expect(r.status).toBe('achievable');
+  if (r.status !== 'achievable') return;
+  expect(r.required).toBeCloseTo(required, 9);
+}
+
 describe('golden solver results (M3)', () => {
-  it.todo('G1: achievable, need 76.0');
-  it.todo('G2: achievable, need 78.8');
-  it.todo('G3: achievable, need 70.0');
-  it.todo('G4: achievable, need 50.0');
-  it.todo('G5: impossible, max possible 70.0');
-  it.todo('G6: secured');
-  it.todo('G7: term 75 -> course B needs 70 -> need 76.7 on the Final');
-  it.todo('G8: achievable, need 75.0');
+  it('G1: achievable, need 76.0', () => expectRequired(g1, 75, 76));
+  it('G2: achievable, need 78.8', () => expectRequired(g2, 80, 78.8));
+  it('G3: achievable, need 70.0', () => expectRequired(g3, 70, 70));
+  it('G3: without the rule, need 78.6', () => expectRequired({ ...g3, rules: [] }, 70, 78.6));
+  it('G4: achievable, need 50.0', () => {
+    expectRequired(g4, 50, 50);
+    const r = solveCourse(g4, { target: 50 });
+    expect(r.status === 'achievable' && r.required).not.toBeCloseTo(16.7, 5);
+  });
+  it('G5: impossible, max possible 70.0', () => {
+    const r = solveCourse(g5, { target: 75 });
+    expect(r.status).toBe('impossible');
+    close(r.max, 70);
+  });
+  it('G6: secured', () => {
+    const r = solveCourse(g6, { target: 55 });
+    expect(r.status).toBe('secured');
+    close(r.min, 60);
+  });
+  it('G7: term 75 -> course B needs 70 -> need 76.7 on the Final', () => {
+    // Course A has pending work of its own: the lock must override its projection.
+    const a = course({ id: 'A', assumption: AVG75, components: [comp('fin', 100, ['p'])] });
+    const b = course({
+      id: 'B',
+      assumption: AVG75,
+      components: [comp('mid', 40, [60]), comp('fin', 60, ['p'])],
+    });
+    const input = { courses: [a, b], lockedCourses: { A: 80 }, target: 75 };
+
+    const byCourse = solveTerm({ ...input, mode: 'uniformCourse' });
+    expect(byCourse.mode).toBe('uniformCourse');
+    if (byCourse.mode !== 'uniformCourse') return;
+    expect(byCourse.status).toBe('achievable');
+    close(byCourse.requiredCourseGrade, 70);
+    expect(byCourse.results).toHaveLength(1);
+    const rb = byCourse.results[0];
+    expect(rb?.courseId).toBe('B');
+    expect(rb?.status).toBe('achievable');
+    expect(rb?.status === 'achievable' && rb.required).toBeCloseTo(76.7, 9);
+
+    // Uniform item score agrees here: B's Final is the only free item in the term.
+    const byItem = solveTerm({ ...input, mode: 'uniformItem' });
+    expect(byItem.status).toBe('achievable');
+    expect(
+      byItem.mode === 'uniformItem' &&
+        byItem.outcome?.status === 'achievable' &&
+        byItem.outcome.required,
+    ).toBeCloseTo(76.7, 9);
+  });
+  it('G8: achievable, need 75.0', () => expectRequired(g8, 80, 75));
 });
