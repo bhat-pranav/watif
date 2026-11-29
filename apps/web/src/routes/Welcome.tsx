@@ -1,6 +1,6 @@
 import { BackupError, type Term } from '@watif/schema';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { useStore } from '../store';
 
 export const APP_NAME = 'WatIf';
@@ -105,6 +105,17 @@ export function Welcome() {
           {restoreError}
         </p>
       )}
+      <footer className="border-t border-neutral-200 pt-4 text-xs text-neutral-600">
+        <p>
+          Not affiliated with or endorsed by the University of Waterloo. WatIf estimates; your
+          instructor&apos;s grading is final.
+        </p>
+        <p className="mt-1">
+          <Link className="underline" to="/privacy">
+            Privacy
+          </Link>
+        </p>
+      </footer>
     </main>
   );
 }

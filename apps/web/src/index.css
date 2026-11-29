@@ -54,6 +54,25 @@ html[data-theme='dark'] {
   --color-red-800: oklch(70% 0.19 27);
 }
 
+@keyframes watif-flash-dark {
+  from {
+    background-color: rgb(113 63 18 / 0.9);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+html[data-theme='dark'] .flash {
+  animation-name: watif-flash-dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme='system'] .flash {
+    animation-name: watif-flash-dark;
+  }
+}
+
 html[data-theme='dark'] body {
   background-color: oklch(14.5% 0 0);
   color: oklch(98.5% 0 0);

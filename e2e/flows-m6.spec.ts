@@ -1,37 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-type Row = [name: string, weight: string, kind: string];
-
-async function createTerm(page: Page) {
-  await page.goto('/');
-  await page.getByLabel('Season').selectOption('Winter');
-  await page.getByLabel('Year').fill('2027');
-  await page.getByRole('button', { name: 'Create term' }).click();
-  await expect(page.getByRole('heading', { name: 'Winter 2027' })).toBeVisible();
-}
-
-async function buildCourse(page: Page, code: string, rows: Row[]) {
-  await page
-    .getByRole('link', { name: /^(Add a course|Add)$/ })
-    .first()
-    .click();
-  await page.getByRole('link', { name: 'Build manually' }).click();
-  await page.getByLabel('Course code').fill(code);
-  for (const [i, [name, weight, kind]] of rows.entries()) {
-    if (i > 0) await page.getByRole('button', { name: 'Add component' }).click();
-    await page.getByLabel(`Component ${i + 1} name`).fill(name);
-    await page.getByLabel(`Component ${i + 1} weight`).fill(weight);
-    await page.getByLabel(`Component ${i + 1} kind`).selectOption(kind);
-  }
-  await page.getByRole('button', { name: 'Save course' }).click();
-  await expect(page.getByRole('heading', { name: new RegExp(code) })).toBeVisible();
-}
-
-async function grade(page: Page, item: string, value: string) {
-  const input = page.getByLabel(`Score for ${item}`, { exact: true });
-  await input.fill(value);
-  await input.blur();
-}
+import { buildCourse, createTerm, grade, waitForSavedTarget } from './helpers';
 
 /** Golden G7: course A complete at 80; course B has Midterm 40% = 60 and a pending Final 60%. */
 async function seedG7(page: Page) {
@@ -69,6 +37,7 @@ test('flow 4: term goal, both modes, lock a course and re-solve', async ({ page 
 
   // The target survives a reload.
   await page.getByLabel('Term target (%)').blur();
+  await waitForSavedTarget(page, 'terms', 95);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Target 95%' })).toBeVisible();
 });
