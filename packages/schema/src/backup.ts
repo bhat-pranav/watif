@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { CourseSchema } from './course';
+import { BackupError } from './errors';
+import { CURRENT_SCHEMA_VERSION, migrateBackup } from './migrations';
 import { ISODateTimeSchema } from './primitives';
 import { SettingsSchema } from './settings';
 import { TermSchema } from './term';
@@ -85,11 +87,40 @@ export const BackupFileSchema = z
 export type BackupFile = z.infer<typeof BackupFileSchema>;
 
 /** Deterministic backup text: sorted collections, schema key order, 2-space indent, LF. */
-export function serializeBackup(_data: BackupData, _exportedAt: string): string {
-  throw new Error('not implemented');
+export function serializeBackup(data: BackupData, exportedAt: string): string {
+  const byString = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const file = BackupFileSchema.parse({
+    format: 'watif-backup',
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    exportedAt,
+    data: {
+      terms: [...data.terms].sort(
+        (a, b) => byString(a.createdAt, b.createdAt) || byString(a.id, b.id),
+      ),
+      courses: [...data.courses].sort((a, b) => byString(a.id, b.id)),
+      settings: data.settings,
+    },
+  });
+  return `${JSON.stringify(file, null, 2)}\n`;
 }
 
+const MAX_REPORTED_ISSUES = 10;
+
 /** Parse, migrate and validate backup text. Throws BackupError. */
-export function parseBackup(_text: string): BackupFile {
-  throw new Error('not implemented');
+export function parseBackup(text: string): BackupFile {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new BackupError('invalid-json', 'This file is not valid JSON');
+  }
+  const migrated = migrateBackup(raw);
+  const result = BackupFileSchema.safeParse(migrated);
+  if (!result.success) {
+    const issues = result.error.issues
+      .slice(0, MAX_REPORTED_ISSUES)
+      .map((issue) => `${issue.path.map(String).join('.') || 'root'}: ${issue.message}`);
+    throw new BackupError('invalid-backup', 'This file is not a valid WatIf backup', issues);
+  }
+  return result.data;
 }
