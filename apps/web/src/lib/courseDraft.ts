@@ -14,8 +14,11 @@ export interface DraftComponent {
 export interface CourseDraft {
   code: string;
   title?: string;
+  section?: string;
   units: number;
   components: DraftComponent[];
+  /** Defaults to manual. Imports pass outline-html or paste plus provenance. */
+  source?: Course['source'];
 }
 
 export function draftWeightTotal(components: readonly DraftComponent[]): number {
@@ -59,11 +62,12 @@ export function buildCourse(
     schemaVersion: 1,
     code: draft.code.trim(),
     ...(title ? { title } : {}),
+    ...(draft.section?.trim() ? { section: draft.section.trim() } : {}),
     units: draft.units,
     includeInAverage: true,
     assumption: defaults?.defaultAssumption ?? { mode: 'courseAverage', fallback: 75 },
     components,
     rules,
-    source: { kind: 'manual' },
+    source: draft.source ?? { kind: 'manual' },
   };
 }

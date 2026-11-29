@@ -11,6 +11,7 @@ test('flows 1 (manual), 2 and 3: build a course, enter grades, solve for the fin
   await expect(page.getByRole('heading', { name: 'Winter 2027' })).toBeVisible();
 
   await page.getByRole('link', { name: 'Add a course' }).click();
+  await page.getByRole('link', { name: 'Build manually' }).click();
   await page.getByLabel('Course code').fill('SYDE 292');
   const rows: [string, string, string][] = [
     ['A1', '20', 'assignment'],
@@ -54,6 +55,7 @@ test('grade entry is two taps from the dashboard', async ({ page }) => {
   await page.getByLabel('Year').fill('2027');
   await page.getByRole('button', { name: 'Create term' }).click();
   await page.getByRole('link', { name: 'Add a course' }).click();
+  await page.getByRole('link', { name: 'Build manually' }).click();
   await page.getByLabel('Course code').fill('ECE 105');
   await page.getByLabel('Component 1 name').fill('Final');
   await page.getByLabel('Component 1 weight').fill('100');

@@ -230,6 +230,9 @@ importers:
       '@watif/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@watif/outline-parser':
+        specifier: workspace:*
+        version: link:../../packages/outline-parser
       '@watif/schema':
         specifier: workspace:*
         version: link:../../packages/schema

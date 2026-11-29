@@ -51,7 +51,7 @@ function toDraft(r: Row): DraftComponent {
   };
 }
 
-export function AddCourse() {
+export function AddCourseManual() {
   const { termId } = useParams();
   const term = useStore((s) => s.terms.find((t) => t.id === termId));
   const settings = useStore((s) => s.settings);
@@ -98,7 +98,7 @@ export function AddCourse() {
   return (
     <main className="p-4">
       <h1 className="text-lg font-semibold">Add course · {term.name}</h1>
-      <p className="mb-3 text-sm text-neutral-600">Build it by hand. Import options come later.</p>
+      <p className="mb-3 text-sm text-neutral-600">Build it by hand, one component at a time.</p>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="text-sm">
           Course code
