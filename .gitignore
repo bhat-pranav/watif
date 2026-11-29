@@ -1,0 +1,12 @@
+node_modules
+dist
+coverage
+*.tsbuildinfo
+.vite
+playwright-report
+test-results
+.env*
+.vercel
+# Real outline HTML must never be committed
+fixtures/private/
+**/fixtures/private/
