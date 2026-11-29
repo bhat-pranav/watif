@@ -2,6 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { NotFound } from '../components/AppShell';
 import { readOutlineFile, type FileOutcome } from '../lib/readFile';
+import { extractShareCode } from '../lib/shareLink';
 import { useStore } from '../store';
 import { useImportQueue } from '../store/importQueue';
 
@@ -14,6 +15,8 @@ export function AddCourse() {
   const navigate = useNavigate();
   const [outcomes, setOutcomes] = useState<FileOutcome[]>([]);
   const [busy, setBusy] = useState(false);
+  const [shareText, setShareText] = useState('');
+  const [shareError, setShareError] = useState('');
 
   if (!term) return <NotFound what="Term" />;
   const base = `/t/${term.id}/add`;
@@ -116,13 +119,38 @@ export function AddCourse() {
         </Link>
       </section>
 
-      <section className={`${card} opacity-60`} aria-labelledby="add-share">
+      <section className={card} aria-labelledby="add-share">
         <h2 id="add-share" className="font-medium">
           Share code
         </h2>
         <p className="text-sm text-neutral-700">
-          Import a classmate&apos;s course structure. Coming soon.
+          Paste a classmate&apos;s share link or code. It has structure only, no grades.
         </p>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const code = extractShareCode(shareText);
+            if (code === null) {
+              setShareError('That does not look like a share link or code.');
+              return;
+            }
+            navigate(`/s#${code}`);
+          }}
+        >
+          <input
+            aria-label="Share link or code"
+            value={shareText}
+            onChange={(e) => setShareText(e.target.value)}
+            className="min-w-0 flex-1 rounded border border-neutral-300 p-2 text-base"
+          />
+          <button className="rounded border border-neutral-400 px-3 py-2 text-sm">Preview</button>
+        </form>
+        {shareError && (
+          <p role="alert" className="text-sm text-red-700">
+            {shareError}
+          </p>
+        )}
       </section>
 
       <section className={card} aria-labelledby="add-manual">

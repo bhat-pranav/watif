@@ -1,4 +1,4 @@
-import type { Term } from '@watif/schema';
+import { BackupError, type Term } from '@watif/schema';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { useStore } from '../store';
@@ -20,7 +20,27 @@ export function Welcome() {
   const [year, setYear] = useState(() => String(guessTerm().year));
   const [error, setError] = useState('');
 
+  const restoreBackup = useStore((s) => s.restoreBackup);
+  const [restoreError, setRestoreError] = useState('');
+
   if (active) return <Navigate to={`/t/${active.id}`} replace />;
+
+  async function restore(file: File) {
+    if (file.size > 20 * 1024 * 1024) {
+      setRestoreError('That file is too large to be a WatIf backup.');
+      return;
+    }
+    try {
+      await restoreBackup(await file.text());
+      setRestoreError('');
+    } catch (e) {
+      setRestoreError(
+        e instanceof BackupError
+          ? [e.message, ...e.issues.slice(0, 3)].join(' · ')
+          : 'Could not restore that file.',
+      );
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -66,6 +86,25 @@ export function Welcome() {
         )}
         <button className="rounded bg-neutral-900 p-3 font-medium text-white">Create term</button>
       </form>
+      <label className="flex flex-col gap-1 border-t border-neutral-200 pt-4 text-sm">
+        Have a backup? Restore from backup
+        <input
+          type="file"
+          accept=".json,application/json"
+          aria-label="Restore from backup"
+          className="rounded border border-neutral-300 p-2 text-base"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void restore(file);
+          }}
+        />
+      </label>
+      {restoreError && (
+        <p role="alert" className="text-sm text-red-700">
+          {restoreError}
+        </p>
+      )}
     </main>
   );
 }

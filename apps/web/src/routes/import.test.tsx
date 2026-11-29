@@ -36,13 +36,13 @@ const renderAt = (path: string) =>
   );
 
 describe('Add course hub', () => {
-  it('offers file, paste, share (disabled) and manual', async () => {
+  it('offers file, paste, share and manual', async () => {
     renderAt(`/t/${termId}/add`);
     expect(await screen.findByRole('heading', { name: 'Outline HTML file' })).toBeTruthy();
     expect(screen.getByLabelText('Outline HTML files')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Paste a table' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Build manually' })).toBeTruthy();
-    expect(screen.getByText(/Coming soon/)).toBeTruthy();
+    expect(screen.getByLabelText('Share link or code')).toBeTruthy();
   });
 
   it('reads a dropped outline file and lands on review', async () => {

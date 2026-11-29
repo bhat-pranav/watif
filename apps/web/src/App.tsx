@@ -7,6 +7,7 @@ import { AddPaste } from './routes/AddPaste';
 import { CourseDetail } from './routes/CourseDetail';
 import { ImportReview } from './routes/ImportReview';
 import { Settings } from './routes/Settings';
+import { ShareView } from './routes/ShareView';
 import { TermDashboard } from './routes/TermDashboard';
 import { APP_NAME, Welcome } from './routes/Welcome';
 import { useStore } from './store';
@@ -15,9 +16,16 @@ export { APP_NAME };
 
 export function App() {
   const ready = useStore((s) => s.ready);
+  const theme = useStore((s) => s.settings.theme);
   useEffect(() => {
-    void useStore.getState().hydrate();
+    void useStore.getState().hydrate().then(() => {
+      // Ask the browser not to evict our data; ignored where unsupported.
+      void navigator.storage?.persist?.();
+    });
   }, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
 
   if (!ready) {
     return (
@@ -29,6 +37,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/" element={<Welcome />} />
+      <Route path="/s" element={<ShareView />} />
       <Route element={<AppShell />}>
         <Route path="/t/:termId" element={<TermDashboard />} />
         <Route path="/t/:termId/add" element={<AddCourse />} />
