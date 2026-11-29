@@ -31,10 +31,17 @@ function errorText(e: unknown): string {
 
 export function Settings() {
   const settings = useStore((s) => s.settings);
+  // Held here, not in the form: the form remounts whenever settings change, including on save.
+  const [saved, setSaved] = useState('');
   return (
     <main className="flex flex-col gap-6 p-4">
       <h1 className="text-lg font-semibold">Settings</h1>
-      <DefaultsForm key={JSON.stringify(settings)} settings={settings} />
+      <DefaultsForm
+        key={JSON.stringify(settings)}
+        settings={settings}
+        saved={saved}
+        onSaved={setSaved}
+      />
       <BackupSection />
       <DeleteSection />
       <section aria-label="About" className="text-xs text-neutral-500">
@@ -51,7 +58,15 @@ export function Settings() {
   );
 }
 
-function DefaultsForm({ settings }: { settings: SettingsType }) {
+function DefaultsForm({
+  settings,
+  saved,
+  onSaved,
+}: {
+  settings: SettingsType;
+  saved: string;
+  onSaved: (message: string) => void;
+}) {
   const updateSettings = useStore((s) => s.updateSettings);
   const [units, setUnits] = useState(String(settings.defaultUnits));
   const [benchmarks, setBenchmarks] = useState(settings.defaultBenchmarks.join(', '));
@@ -90,6 +105,7 @@ function DefaultsForm({ settings }: { settings: SettingsType }) {
       theme,
     };
     const check = SettingsSchema.safeParse(candidate);
+    onSaved('');
     if (!check.success) {
       setFailed(true);
       setMessage(errorText(check.error));
@@ -98,7 +114,8 @@ function DefaultsForm({ settings }: { settings: SettingsType }) {
     try {
       await updateSettings(check.data);
       setFailed(false);
-      setMessage('Settings saved.');
+      setMessage('');
+      onSaved('Settings saved.');
     } catch (err) {
       setFailed(true);
       setMessage(errorText(err));
@@ -224,9 +241,9 @@ function DefaultsForm({ settings }: { settings: SettingsType }) {
         </button>
       </fieldset>
 
-      {message && (
+      {(message || saved) && (
         <p role={failed ? 'alert' : 'status'} className={failed ? 'text-sm text-red-700' : 'text-sm'}>
-          {message}
+          {message || saved}
         </p>
       )}
       <button className="rounded bg-neutral-900 p-3 font-medium text-white">Save settings</button>
