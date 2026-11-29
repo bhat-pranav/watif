@@ -61,6 +61,26 @@ export default tseslint.config(
     },
   },
   {
+    // Zero runtime deps: engine source may import packages for types only.
+    files: ['packages/engine/src/**/*.ts'],
+    rules: {
+      // `import { type X }` still emits `import {}` under verbatimModuleSyntax: forbid it.
+      '@typescript-eslint/no-import-type-side-effects': 'error',
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^[^.]',
+              allowTypeImports: true,
+              message: 'engine has no runtime deps: use `import type` for packages.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.config.{js,ts}', 'vite.config.ts'],
     languageOptions: { globals: globals.node },
   },

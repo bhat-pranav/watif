@@ -276,6 +276,9 @@ importers:
 
   packages/engine:
     devDependencies:
+      '@watif/schema':
+        specifier: workspace:*
+        version: link:../schema
       fast-check:
         specifier: ^4.11.0
         version: 4.11.0
