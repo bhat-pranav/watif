@@ -1,239 +1,142 @@
-import { CourseSchema, type ComponentKind } from '@watif/schema';
-import { useState, type FormEvent } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useState, type DragEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
 import { NotFound } from '../components/AppShell';
-import { buildCourse, draftWeightTotal, type DraftComponent } from '../lib/courseDraft';
-import { newId } from '../lib/ids';
+import { readOutlineFile, type FileOutcome } from '../lib/readFile';
 import { useStore } from '../store';
+import { useImportQueue } from '../store/importQueue';
 
-const KINDS: ComponentKind[] = [
-  'assignment',
-  'quiz',
-  'lab',
-  'midterm',
-  'final',
-  'project',
-  'participation',
-  'other',
-];
-
-interface Row {
-  key: number;
-  name: string;
-  weight: string;
-  kind: ComponentKind;
-  isBonus: boolean;
-  itemCount: string;
-  keep: string;
-}
-
-const blank = (key: number): Row => ({
-  key,
-  name: '',
-  weight: '',
-  kind: 'assignment',
-  isBonus: false,
-  itemCount: '1',
-  keep: '',
-});
-
-const field = 'w-full rounded border border-neutral-300 p-2 text-base';
-
-function toDraft(r: Row): DraftComponent {
-  const keep = Number(r.keep);
-  return {
-    name: r.name,
-    weight: Number(r.weight) || 0,
-    kind: r.kind,
-    isBonus: r.isBonus,
-    itemCount: Math.max(1, Math.floor(Number(r.itemCount) || 1)),
-    ...(r.keep.trim() !== '' && Number.isFinite(keep) ? { keep } : {}),
-  };
-}
+const card = 'flex flex-col gap-2 rounded-lg border border-neutral-200 p-4';
 
 export function AddCourse() {
   const { termId } = useParams();
   const term = useStore((s) => s.terms.find((t) => t.id === termId));
-  const settings = useStore((s) => s.settings);
-  const addCourse = useStore((s) => s.addCourse);
+  const startQueue = useImportQueue((s) => s.start);
   const navigate = useNavigate();
-  const [code, setCode] = useState('');
-  const [title, setTitle] = useState('');
-  const [units, setUnits] = useState(String(settings.defaultUnits));
-  const [rows, setRows] = useState<Row[]>([blank(1)]);
-  const [nextKey, setNextKey] = useState(2);
-  const [anyway, setAnyway] = useState(false);
-  const [error, setError] = useState('');
+  const [outcomes, setOutcomes] = useState<FileOutcome[]>([]);
+  const [busy, setBusy] = useState(false);
 
   if (!term) return <NotFound what="Term" />;
+  const base = `/t/${term.id}/add`;
 
-  const drafts = rows.map(toDraft);
-  const total = draftWeightTotal(drafts);
-  const gap = 100 - total;
-  const balanced = Math.abs(gap) <= 0.01;
-  const complete = code.trim() !== '' && rows.every((r) => r.name.trim() !== '');
-
-  function update(key: number, patch: Partial<Row>) {
-    setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  function review(good: Extract<FileOutcome, { ok: true }>[]) {
+    startQueue(good.map((o) => ({ kind: 'outline-html', label: o.name, result: o.result })));
+    navigate(`${base}/review`);
   }
 
-  async function submit(e: FormEvent) {
+  async function handleFiles(list: FileList | File[]) {
+    const files = Array.from(list);
+    if (files.length === 0) return;
+    setBusy(true);
+    const results = await Promise.all(files.map(readOutlineFile));
+    setBusy(false);
+    const good = results.filter((r): r is Extract<FileOutcome, { ok: true }> => r.ok);
+    if (good.length === results.length) review(good);
+    else setOutcomes(results);
+  }
+
+  function onDrop(e: DragEvent) {
     e.preventDefault();
-    if (!term) return;
-    const course = buildCourse(
-      term.id,
-      { code, title, units: Number(units), components: drafts },
-      newId,
-      settings,
-    );
-    const check = CourseSchema.safeParse(course);
-    if (!check.success) {
-      setError(check.error.issues[0]?.message ?? 'Invalid course');
-      return;
-    }
-    const saved = await addCourse(check.data);
-    navigate(`/t/${term.id}/c/${saved.id}`);
+    void handleFiles(e.dataTransfer.files);
   }
+
+  const good = outcomes.filter((r): r is Extract<FileOutcome, { ok: true }> => r.ok);
+  const bad = outcomes.filter((r) => !r.ok);
 
   return (
-    <main className="p-4">
+    <main className="flex flex-col gap-3 p-4">
       <h1 className="text-lg font-semibold">Add course · {term.name}</h1>
-      <p className="mb-3 text-sm text-neutral-600">Build it by hand. Import options come later.</p>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <label className="text-sm">
-          Course code
-          <input value={code} onChange={(e) => setCode(e.target.value)} className={field} />
-        </label>
-        <label className="text-sm">
-          Title (optional)
-          <input value={title} onChange={(e) => setTitle(e.target.value)} className={field} />
-        </label>
-        <label className="text-sm">
-          Units
-          <select value={units} onChange={(e) => setUnits(e.target.value)} className={field}>
-            {['0.25', '0.5', '0.75', '1'].map((u) => (
-              <option key={u}>{u}</option>
-            ))}
-          </select>
-        </label>
 
-        {rows.map((r, i) => (
-          <fieldset
-            key={r.key}
-            className="flex flex-col gap-2 rounded-lg border border-neutral-200 p-3"
-          >
-            <legend className="px-1 text-sm font-medium">Component {i + 1}</legend>
-            <label className="text-sm">
-              Name
-              <input
-                aria-label={`Component ${i + 1} name`}
-                value={r.name}
-                onChange={(e) => update(r.key, { name: e.target.value })}
-                className={field}
-              />
-            </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="text-sm">
-                Weight (%)
-                <input
-                  aria-label={`Component ${i + 1} weight`}
-                  inputMode="decimal"
-                  value={r.weight}
-                  onChange={(e) => update(r.key, { weight: e.target.value })}
-                  className={field}
-                />
-              </label>
-              <label className="text-sm">
-                Kind
-                <select
-                  aria-label={`Component ${i + 1} kind`}
-                  value={r.kind}
-                  onChange={(e) => update(r.key, { kind: e.target.value as ComponentKind })}
-                  className={field}
-                >
-                  {KINDS.map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-sm">
-                Items
-                <input
-                  aria-label={`Component ${i + 1} items`}
-                  inputMode="numeric"
-                  value={r.itemCount}
-                  onChange={(e) => update(r.key, { itemCount: e.target.value })}
-                  className={field}
-                />
-              </label>
-              <label className="text-sm">
-                Count best N (optional)
-                <input
-                  aria-label={`Component ${i + 1} best N`}
-                  inputMode="numeric"
-                  value={r.keep}
-                  onChange={(e) => update(r.key, { keep: e.target.value })}
-                  className={field}
-                />
-              </label>
-            </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={r.isBonus}
-                onChange={(e) => update(r.key, { isBonus: e.target.checked })}
-              />
-              Bonus (on top of 100%)
-            </label>
-            {rows.length > 1 && (
-              <button
-                type="button"
-                className="self-start text-sm underline"
-                onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
-              >
-                Remove component
-              </button>
-            )}
-          </fieldset>
-        ))}
-
-        <button
-          type="button"
-          className="self-start rounded border border-neutral-400 px-3 py-2 text-sm"
-          onClick={() => {
-            setRows((rs) => [...rs, blank(nextKey)]);
-            setNextKey((k) => k + 1);
-          }}
+      <section className={card} aria-labelledby="add-file">
+        <h2 id="add-file" className="font-medium">
+          Outline HTML file
+        </h2>
+        <ol className="list-decimal pl-5 text-sm text-neutral-700">
+          <li>Open the course outline on outline.uwaterloo.ca while signed in.</li>
+          <li>Save the page as an HTML file (Ctrl/Cmd+S).</li>
+          <li>Choose the file here. It is read on this device and never uploaded.</li>
+        </ol>
+        <label
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={onDrop}
+          className="flex cursor-pointer flex-col items-center gap-1 rounded border border-dashed border-neutral-400 p-4 text-center text-sm"
         >
-          Add component
-        </button>
-
-        <p
-          role="status"
-          className={`rounded p-3 text-sm ${balanced ? 'bg-neutral-100' : 'bg-amber-100 text-amber-950'}`}
-        >
-          {balanced
-            ? `Weights total ${total}%.`
-            : `⚠ Weights total ${total}%, which is ${Math.abs(gap)} ${gap > 0 ? 'short of' : 'over'} 100.`}
-        </p>
-        {!balanced && (
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={anyway} onChange={(e) => setAnyway(e.target.checked)} />
-            Save anyway
-          </label>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-red-700">
-            {error}
+          <span className="font-medium underline">Choose outline files</span>
+          <span className="text-neutral-600">or drop .html files here (5 MB max each)</span>
+          <input
+            type="file"
+            multiple
+            accept=".html,.htm,text/html"
+            className="sr-only"
+            aria-label="Outline HTML files"
+            onChange={(e) => {
+              void handleFiles(e.target.files ?? []);
+              e.target.value = '';
+            }}
+          />
+        </label>
+        {busy && (
+          <p role="status" className="text-sm">
+            Reading…
           </p>
         )}
-        <button
-          disabled={!complete || (!balanced && !anyway)}
-          className="rounded bg-neutral-900 p-3 font-medium text-white disabled:opacity-40"
+        {bad.length > 0 && (
+          <div role="alert" className="rounded bg-amber-100 p-3 text-sm text-amber-950">
+            <ul>
+              {bad.map((b, i) => (
+                <li key={i}>
+                  ⚠ {b.name}: {!b.ok && b.error}
+                </li>
+              ))}
+            </ul>
+            {good.length > 0 && (
+              <button
+                type="button"
+                className="mt-2 rounded bg-neutral-900 px-3 py-2 text-white"
+                onClick={() => review(good)}
+              >
+                Continue with {good.length} {good.length === 1 ? 'file' : 'files'}
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className={card} aria-labelledby="add-paste">
+        <h2 id="add-paste" className="font-medium">
+          Paste text
+        </h2>
+        <p className="text-sm text-neutral-700">
+          Copy the assessment table from any outline or PDF and paste it in.
+        </p>
+        <Link
+          to={`${base}/paste`}
+          className="self-start rounded border border-neutral-400 px-3 py-2 text-sm"
         >
-          Save course
-        </button>
-      </form>
+          Paste a table
+        </Link>
+      </section>
+
+      <section className={`${card} opacity-60`} aria-labelledby="add-share">
+        <h2 id="add-share" className="font-medium">
+          Share code
+        </h2>
+        <p className="text-sm text-neutral-700">
+          Import a classmate&apos;s course structure. Coming soon.
+        </p>
+      </section>
+
+      <section className={card} aria-labelledby="add-manual">
+        <h2 id="add-manual" className="font-medium">
+          Build manually
+        </h2>
+        <p className="text-sm text-neutral-700">Type in the components yourself.</p>
+        <Link
+          to={`${base}/manual`}
+          className="self-start rounded border border-neutral-400 px-3 py-2 text-sm"
+        >
+          Build manually
+        </Link>
+      </section>
     </main>
   );
 }
