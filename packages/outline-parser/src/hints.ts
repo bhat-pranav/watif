@@ -1,13 +1,33 @@
 import type { DraftComponent, ParseWarning, RuleHint } from './types';
 
 const MAX_QUOTE = 200;
-const STOP = new Set(['module', 'modules', 'course', 'total', 'with', 'from', 'that', 'this']);
+// Words too generic to identify a component ("final grade" must not match "Final Team Project").
+const STOP = new Set([
+  'module',
+  'modules',
+  'course',
+  'total',
+  'with',
+  'from',
+  'that',
+  'this',
+  'final',
+  'grade',
+  'grades',
+  'mark',
+  'marks',
+  'score',
+  'scores',
+  'point',
+  'points',
+]);
 
 const TIMES = /(\d+(?:\.\d+)?)\s*%\s*[x×]\s*(\d+)/i;
 const EACH = /(\d+(?:\.\d+)?)\s*%\s*each/i;
 const HIGHEST = /\bhighest\s+(\d+)/i;
 const BEST_OF = /\bbest\s+(\d+)\s+of\s+(\d+)/i;
 const AT_LEAST = /\bat least\s+(\d+)\s+out of\s+(\d+)/i;
+const TOTAL = /\(total\s+(\d+)\)/i;
 const BONUS = /\bbonus\b/i;
 const ADJUST = /peer[- ](?:evaluation|assessment|review)|scaled by|adjusted (?:by|based)/i;
 
@@ -58,6 +78,8 @@ export function extractHints(
   const hints: RuleHint[] = [];
   const warnings: ParseWarning[] = [];
   const perItem = new Map<number, Set<number>>();
+  const totals = new Map<number, number>();
+  let last: number | null = null;
   let n = 0;
   const nextId = () => `h${++n}`;
 
@@ -67,6 +89,7 @@ export function extractHints(
     of: number | undefined,
     quote: string,
   ) => {
+    if (of === undefined && componentIndex !== null) of = totals.get(componentIndex);
     const dup = hints.find(
       (h) =>
         h.type === 'bestOf' &&
@@ -89,7 +112,14 @@ export function extractHints(
 
   for (const sentence of splitSentences(prose)) {
     const quote = quoteOf(sentence);
-    const guess = guessComponent(sentence, components);
+    const own = guessComponent(sentence, components);
+    // Outline prose runs on across sentences ("complete at least 5 of them. The highest 5 count"),
+    // so a sentence naming no component inherits the last one named. Bonus and adjustment hints
+    // stay with their own sentence.
+    const guess = own ?? last;
+    if (own !== null) last = own;
+    const total = TOTAL.exec(sentence);
+    if (total && own !== null) totals.set(own, Number(total[1]));
 
     const times = TIMES.exec(sentence);
     if (times) {
@@ -136,10 +166,10 @@ export function extractHints(
     if (highest) addBestOf(guess, Number(highest[1]), undefined, quote);
 
     if (BONUS.test(sentence)) {
-      hints.push({ id: nextId(), type: 'bonus', componentIndex: guess, quote });
+      hints.push({ id: nextId(), type: 'bonus', componentIndex: own, quote });
     }
     if (ADJUST.test(sentence)) {
-      const name = guess !== null ? `${components[guess]?.name}: ` : '';
+      const name = own !== null ? `${components[own]?.name}: ` : '';
       warnings.push({
         code: 'adjustment',
         message: `${name}grade may be adjusted ("${quote}"). WatIf does not model this; enter a score override if needed.`,

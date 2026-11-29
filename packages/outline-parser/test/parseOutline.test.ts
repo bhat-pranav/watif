@@ -157,6 +157,27 @@ describe('parseOutline: table + metadata', () => {
   });
 });
 
+describe('parseOutline: prose that spans sentences', () => {
+  const r = parse(
+    outlineHtml({
+      rows: [
+        ['Weekly Commentaries', '', '', '30'],
+        ['Team Project', '', '', '30'],
+        ['Final Exam', '', '', '40'],
+      ],
+      prose: [
+        'There will be one commentary for each week (total 7). You will need to complete at least 5 of them (4% each). If you complete more than 5, the highest 5 scores will be counted toward your final grade.',
+      ],
+    }),
+  );
+
+  it('carries the component across sentences and ignores "final grade" for Final components', () => {
+    expect(r.hints.filter((h) => h.type === 'bestOf')).toMatchObject([
+      { componentIndex: 0, keep: 5, of: 7 },
+    ]);
+  });
+});
+
 describe('parseOutline: rule hints from prose', () => {
   const r = parseOutline(parseDoc(mseShaped()));
 
