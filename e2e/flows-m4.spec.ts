@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { waitForSavedTarget } from './helpers';
 
 test('flows 1 (manual), 2 and 3: build a course, enter grades, solve for the final', async ({
   page,
@@ -45,6 +46,7 @@ test('flows 1 (manual), 2 and 3: build a course, enter grades, solve for the fin
   );
 
   // Persistence across a reload.
+  await waitForSavedTarget(page, 'courses', 75);
   await page.reload();
   await expect(page.getByLabel('Score for A1', { exact: true })).toHaveValue('80%');
   await expect(page.getByLabel('Target (%)')).toHaveValue('75');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildCourse, createTerm, grade } from './helpers';
+import { buildCourse, createTerm, grade, waitForSavedTarget } from './helpers';
 
 /** Golden G7: course A complete at 80; course B has Midterm 40% = 60 and a pending Final 60%. */
 async function seedG7(page: Page) {
@@ -37,6 +37,7 @@ test('flow 4: term goal, both modes, lock a course and re-solve', async ({ page 
 
   // The target survives a reload.
   await page.getByLabel('Term target (%)').blur();
+  await waitForSavedTarget(page, 'terms', 95);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Target 95%' })).toBeVisible();
 });

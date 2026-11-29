@@ -32,3 +32,30 @@ export async function grade(page: Page, item: string, value: string) {
   await input.fill(value);
   await input.blur();
 }
+
+/** Targets save on blur, asynchronously. Wait until IndexedDB has the value before reloading. */
+export async function waitForSavedTarget(page: Page, store: 'courses' | 'terms', value: number) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        ([s, v]) =>
+          new Promise<boolean>((resolve) => {
+            const open = indexedDB.open('watif');
+            open.onerror = () => resolve(false);
+            open.onsuccess = () => {
+              const all = open.result
+                .transaction(s as string)
+                .objectStore(s as string)
+                .getAll();
+              all.onsuccess = () => {
+                open.result.close();
+                resolve((all.result as { target?: number }[]).some((r) => r.target === v));
+              };
+              all.onerror = () => resolve(false);
+            };
+          }),
+        [store, value] as const,
+      ),
+    )
+    .toBe(true);
+}
