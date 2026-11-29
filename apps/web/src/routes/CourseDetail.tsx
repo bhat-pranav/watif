@@ -1,10 +1,5 @@
 import { evaluateCourse } from '@watif/engine';
-import {
-  ShareCodecError,
-  courseInvariantIssues,
-  type Course,
-  type Settings,
-} from '@watif/schema';
+import { ShareCodecError, courseInvariantIssues, type Course, type Settings } from '@watif/schema';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { NotFound } from '../components/AppShell';
@@ -52,10 +47,7 @@ function ShareStructure({ course }: { course: Course }) {
         Components, weights and rules only. No grades, targets or notes are included.
       </p>
       {link === '' ? (
-        <button
-          className="self-start rounded border border-neutral-400 px-3 py-2"
-          onClick={create}
-        >
+        <button className="self-start rounded border border-neutral-400 px-3 py-2" onClick={create}>
           Create share link
         </button>
       ) : (

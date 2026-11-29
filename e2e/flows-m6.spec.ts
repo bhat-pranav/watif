@@ -11,7 +11,10 @@ async function createTerm(page: Page) {
 }
 
 async function buildCourse(page: Page, code: string, rows: Row[]) {
-  await page.getByRole('link', { name: /^(Add a course|Add)$/ }).first().click();
+  await page
+    .getByRole('link', { name: /^(Add a course|Add)$/ })
+    .first()
+    .click();
   await page.getByRole('link', { name: 'Build manually' }).click();
   await page.getByLabel('Course code').fill(code);
   for (const [i, [name, weight, kind]] of rows.entries()) {
@@ -151,4 +154,39 @@ test('settings: GPA view toggle and decimals take effect', async ({ page }) => {
   await page.getByRole('link', { name: 'Term' }).click();
   await expect(page.getByText(/unofficial, approximate/)).toBeVisible();
   await expect(page.getByText('2.70')).toBeVisible();
+});
+
+test('dark system theme keeps text readable and the primary button visible', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await seedG7(page);
+  await page.getByRole('link', { name: 'Term' }).click();
+  await page.getByRole('button', { name: 'Set a term target' }).click();
+  await page.screenshot({ path: 'test-results/dark-dashboard.png', fullPage: true });
+
+  /** Brightness 0..1 of a computed color. A 1x1 canvas turns oklab()/oklch() into plain RGB. */
+  const lum = (selector: string, prop: 'color' | 'backgroundColor') =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el, p) => {
+        const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        if (!ctx) throw new Error('no canvas');
+        ctx.fillStyle = getComputedStyle(el)[p];
+        ctx.fillRect(0, 0, 1, 1);
+        const [r = 0, g = 0, b = 0] = ctx.getImageData(0, 0, 1, 1).data;
+        return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      }, prop);
+
+  expect(await lum('body', 'backgroundColor')).toBeLessThan(0.2);
+  expect(await lum('body', 'color')).toBeGreaterThan(0.8);
+  // Secondary text must stay well lighter than the background.
+  expect(await lum('p.text-neutral-600', 'color')).toBeGreaterThan(0.5);
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.screenshot({ path: 'test-results/dark-settings.png', fullPage: true });
+  const button = 'button:has-text("Save settings")';
+  const gap = Math.abs(
+    (await lum(button, 'backgroundColor')) - (await lum('body', 'backgroundColor')),
+  );
+  expect(gap).toBeGreaterThan(0.5);
 });

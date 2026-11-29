@@ -18,10 +18,13 @@ export function App() {
   const ready = useStore((s) => s.ready);
   const theme = useStore((s) => s.settings.theme);
   useEffect(() => {
-    void useStore.getState().hydrate().then(() => {
-      // Ask the browser not to evict our data; ignored where unsupported.
-      void navigator.storage?.persist?.();
-    });
+    void useStore
+      .getState()
+      .hydrate()
+      .then(() => {
+        // Ask the browser not to evict our data; ignored where unsupported.
+        void navigator.storage?.persist?.();
+      });
   }, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

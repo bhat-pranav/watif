@@ -2,7 +2,9 @@ import {
   ShareCodecError,
   parseShareFragment,
   shareToCourse,
+  type Course,
   type CourseStructureShare,
+  type Settings,
   type Term,
 } from '@watif/schema';
 import { useMemo, useState, type FormEvent } from 'react';
@@ -11,14 +13,24 @@ import { newId } from '../lib/ids';
 import { ruleText } from '../lib/ruleText';
 import { useStore } from '../store';
 
-function decode(hash: string): { share: CourseStructureShare } | { error: string } {
+type Decoded = { share: CourseStructureShare; preview: Course } | { error: string };
+
+function decode(hash: string, settings: Settings): Decoded {
   if (hash.replace('#', '') === '') return { error: 'This link has no share code.' };
   try {
-    return { share: parseShareFragment(hash) };
+    const share = parseShareFragment(hash);
+    // Build the preview here so a payload the course schema rejects becomes an error message,
+    // not a crash during render.
+    const preview = shareToCourse(share, {
+      newId,
+      termId: 'preview',
+      assumption: settings.defaultAssumption,
+      importedAt: new Date().toISOString(),
+    });
+    return { share, preview };
   } catch (e) {
-    return {
-      error: e instanceof ShareCodecError ? e.message : 'This share link could not be read.',
-    };
+    if (!(e instanceof ShareCodecError)) return { error: 'This share link could not be used.' };
+    return { error: e.message };
   }
 }
 
@@ -36,7 +48,7 @@ export function ShareView() {
   const terms = useMemo(() => allTerms.filter((t) => t.status === 'active'), [allTerms]);
   const createTerm = useStore((s) => s.createTerm);
   const addCourse = useStore((s) => s.addCourse);
-  const decoded = useMemo(() => decode(hash), [hash]);
+  const decoded = useMemo(() => decode(hash, settings), [hash, settings]);
   const [termId, setTermId] = useState('');
   const [season, setSeason] = useState(() => guessTerm().season);
   const [year, setYear] = useState(() => String(guessTerm().year));
@@ -56,14 +68,8 @@ export function ShareView() {
     );
   }
 
-  const { share } = decoded;
+  const { share, preview } = decoded;
   const selected = terms.find((t) => t.id === termId) ?? terms.at(-1);
-  const preview = shareToCourse(share, {
-    newId,
-    termId: 'preview',
-    assumption: settings.defaultAssumption,
-    importedAt: new Date().toISOString(),
-  });
   const total = share.components.reduce((s, c) => (c.isBonus ? s : s + c.weight), 0);
 
   async function add(targetTermId: string) {

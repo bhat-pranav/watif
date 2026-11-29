@@ -146,7 +146,11 @@ function DefaultsForm({
       </label>
       <label className="text-sm">
         Benchmarks (%), comma separated
-        <input value={benchmarks} onChange={(e) => setBenchmarks(e.target.value)} className={field} />
+        <input
+          value={benchmarks}
+          onChange={(e) => setBenchmarks(e.target.value)}
+          className={field}
+        />
       </label>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-sm">
@@ -242,7 +246,10 @@ function DefaultsForm({
       </fieldset>
 
       {(message || saved) && (
-        <p role={failed ? 'alert' : 'status'} className={failed ? 'text-sm text-red-700' : 'text-sm'}>
+        <p
+          role={failed ? 'alert' : 'status'}
+          className={failed ? 'text-sm text-red-700' : 'text-sm'}
+        >
           {message || saved}
         </p>
       )}
@@ -268,8 +275,11 @@ function BackupSection() {
       const a = document.createElement('a');
       a.href = url;
       a.download = backupFileName(new Date());
+      // Safari and Firefox need the anchor in the document, and the URL must outlive the click.
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       const stamp = new Date().toISOString();
       writeLastBackup(stamp);
       setLast(stamp);
@@ -332,7 +342,10 @@ function BackupSection() {
         />
       </label>
       {message && (
-        <p role={failed ? 'alert' : 'status'} className={failed ? 'text-sm text-red-700' : 'text-sm'}>
+        <p
+          role={failed ? 'alert' : 'status'}
+          className={failed ? 'text-sm text-red-700' : 'text-sm'}
+        >
           {message}
         </p>
       )}

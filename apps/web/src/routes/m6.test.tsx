@@ -24,7 +24,9 @@ async function seedG7() {
   const a = await addCourse(
     buildCourse(
       termId,
-      single('AAA 100', [{ name: 'Final', weight: 100, kind: 'final', isBonus: false, itemCount: 1 }]),
+      single('AAA 100', [
+        { name: 'Final', weight: 100, kind: 'final', isBonus: false, itemCount: 1 },
+      ]),
       id,
     ),
   );
@@ -89,7 +91,7 @@ describe('term target sheet (golden G7)', () => {
   });
 
   it('flags an out-of-reach target with text, and locking a course re-solves', async () => {
-    await seedG7();
+    const { b } = await seedG7();
     renderAt(`/t/${termId}`);
     await openSheet('95');
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Out of reach/));
@@ -97,10 +99,11 @@ describe('term target sheet (golden G7)', () => {
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe('Term complete: 70.0%.'),
     );
-    expect(useStore.getState().terms[0]?.lockedCourses).toHaveProperty(
-      Object.keys(useStore.getState().terms[0]!.lockedCourses)[0]!,
+    await waitFor(() =>
+      expect(useStore.getState().terms[0]?.lockedCourses).toEqual({ [b.id]: 60 }),
     );
     fireEvent.click(screen.getByLabelText('Unlock BBB 200'));
+    await waitFor(() => expect(useStore.getState().terms[0]?.lockedCourses).toEqual({}));
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Out of reach/));
   });
 

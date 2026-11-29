@@ -51,7 +51,13 @@ describe('updateSettings', () => {
 
   it('rejects invalid settings and changes nothing', async () => {
     await useStore.getState().hydrate();
-    const dup = { ...defaultSettings, gpaTable: [{ min: 50, gpa: 1 }, { min: 50, gpa: 2 }] };
+    const dup = {
+      ...defaultSettings,
+      gpaTable: [
+        { min: 50, gpa: 1 },
+        { min: 50, gpa: 2 },
+      ],
+    };
     await expect(useStore.getState().updateSettings(dup)).rejects.toThrow();
     expect(useStore.getState().settings).toEqual(defaultSettings);
     expect((await db.settings.get('app'))?.value).toEqual(defaultSettings);

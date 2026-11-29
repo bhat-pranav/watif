@@ -1,7 +1,11 @@
 import { courseToShare, encodeShare, type Course } from '@watif/schema';
 
 /** Link to the share page; the code lives in the fragment, which browsers never send. */
-export function makeShareLink(course: Course, termName: string | undefined, origin: string): string {
+export function makeShareLink(
+  course: Course,
+  termName: string | undefined,
+  origin: string,
+): string {
   const share = courseToShare(course, termName === undefined ? {} : { term: termName });
   return `${origin}/s#${encodeShare(share)}`;
 }
