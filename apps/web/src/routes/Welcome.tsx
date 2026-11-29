@@ -1,6 +1,7 @@
 import { BackupError, type Term } from '@watif/schema';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router';
+import { Intro } from '../components/Splash';
 import { useStore } from '../store';
 
 export const APP_NAME = 'WatIf';
@@ -54,9 +55,8 @@ export function Welcome() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">{APP_NAME}</h1>
-      <p className="text-neutral-600">Your grades stay on this device.</p>
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-6 pt-16">
+      <Intro />
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           Season
