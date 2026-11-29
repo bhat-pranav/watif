@@ -1,1 +1,10 @@
-export const SCHEMA_PACKAGE = '@watif/schema';
+export * from './primitives';
+export * from './rules';
+export * from './course';
+export * from './term';
+export * from './settings';
+export * from './share';
+export * from './codec';
+export * from './backup';
+export * from './migrations';
+export * from './errors';
