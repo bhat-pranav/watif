@@ -8,6 +8,7 @@ import {
   bytesToBase64Url,
   decodeShare,
   encodeShare,
+  parseShareFragment,
   type CourseStructureShare,
 } from '../src/index';
 
@@ -82,6 +83,13 @@ describe('encodeShare / decodeShare', () => {
     // A full course structure should fit comfortably in a shareable link.
     // Measured at ~512 characters; the bound is a regression guard, not a target.
     expect(encoded.length).toBeLessThan(800);
+  });
+
+  it('decodes straight from location.hash, with or without the leading #', () => {
+    const encoded = encodeShare(validShare);
+    expect(parseShareFragment(`#${encoded}`)).toEqual(validShare);
+    expect(parseShareFragment(encoded)).toEqual(validShare);
+    expectCode(() => parseShareFragment('#'), 'invalid-encoding');
   });
 
   it('refuses to encode an invalid share', () => {

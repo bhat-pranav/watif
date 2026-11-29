@@ -63,6 +63,11 @@ export function encodeShare(share: CourseStructureShare): string {
   return encoded;
 }
 
+/** Decode straight from `location.hash` (`#<code>`); a leading `#` is optional. */
+export function parseShareFragment(hash: string): CourseStructureShare {
+  return decodeShare(hash.startsWith('#') ? hash.slice(1) : hash);
+}
+
 /** Decode a share fragment. Throws ShareCodecError on anything malformed or hostile. */
 export function decodeShare(encoded: string): CourseStructureShare {
   if (encoded.length > MAX_ENCODED_LENGTH) {
