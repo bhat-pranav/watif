@@ -1,0 +1,45 @@
+import { Link, useParams } from 'react-router';
+import { NotFound } from '../components/AppShell';
+import { CourseCard } from '../components/CourseCard';
+import { Flash } from '../components/Flash';
+import { pct } from '../lib/format';
+import { useStore } from '../store';
+import { termSummary } from '../store/selectors';
+
+export function TermDashboard() {
+  const { termId } = useParams();
+  const term = useStore((s) => s.terms.find((t) => t.id === termId));
+  const allCourses = useStore((s) => s.courses);
+  const settings = useStore((s) => s.settings);
+  if (!term) return <NotFound what="Term" />;
+  const courses = term.courseOrder.flatMap((id) => allCourses[id] ?? []);
+  const sum = termSummary(courses, term);
+  return (
+    <main className="flex flex-col gap-4 p-4">
+      <header>
+        <h1 className="text-lg font-semibold">{term.name}</h1>
+        <p className="text-sm text-neutral-600">Term average (projected)</p>
+        <Flash text={pct(sum.projected, settings.decimals)} className="text-4xl font-bold" />
+        <p className="text-sm text-neutral-600">
+          Current: {pct(sum.current, settings.decimals)} · {sum.units} units
+        </p>
+      </header>
+      {courses.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-neutral-300 p-6 text-center">
+          <p className="mb-3">No courses yet.</p>
+          <Link to={`/t/${term.id}/add`} className="rounded bg-neutral-900 px-4 py-2 text-white">
+            Add a course
+          </Link>
+        </div>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {courses.map((c) => (
+            <li key={c.id}>
+              <CourseCard course={c} settings={settings} termTarget={term.target} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  );
+}
