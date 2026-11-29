@@ -1,20 +1,37 @@
+import { useEffect } from 'react';
 import { Route, Routes } from 'react-router';
+import { AppShell } from './components/AppShell';
+import { AddCourse } from './routes/AddCourse';
+import { CourseDetail } from './routes/CourseDetail';
+import { Settings } from './routes/Settings';
+import { TermDashboard } from './routes/TermDashboard';
+import { APP_NAME, Welcome } from './routes/Welcome';
+import { useStore } from './store';
 
-export const APP_NAME = 'WatIf';
-
-function Welcome() {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">{APP_NAME}</h1>
-      <p className="text-neutral-600">Your grades stay on this device.</p>
-    </main>
-  );
-}
+export { APP_NAME };
 
 export function App() {
+  const ready = useStore((s) => s.ready);
+  useEffect(() => {
+    void useStore.getState().hydrate();
+  }, []);
+
+  if (!ready) {
+    return (
+      <main className="p-6" aria-busy="true">
+        Loading…
+      </main>
+    );
+  }
   return (
     <Routes>
       <Route path="/" element={<Welcome />} />
+      <Route element={<AppShell />}>
+        <Route path="/t/:termId" element={<TermDashboard />} />
+        <Route path="/t/:termId/add" element={<AddCourse />} />
+        <Route path="/t/:termId/c/:courseId" element={<CourseDetail />} />
+        <Route path="/settings" element={<Settings />} />
+      </Route>
     </Routes>
   );
 }
