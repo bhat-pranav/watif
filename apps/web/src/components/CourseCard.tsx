@@ -40,7 +40,7 @@ export function CourseCard({
       >
         <div className="h-2 rounded bg-neutral-700" style={{ width: `${share}%` }} />
       </div>
-      <p className="mt-1 text-xs text-neutral-500">{Math.round(share)}% of weight graded</p>
+      <p className="mt-1 text-xs text-neutral-600">{Math.round(share)}% of weight graded</p>
     </Link>
   );
 }

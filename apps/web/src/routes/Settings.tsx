@@ -1,6 +1,7 @@
 import { BackupError, SettingsSchema, type Settings as SettingsType } from '@watif/schema';
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { InstallHint } from '../components/InstallHint';
 import {
   BACKUP_REMINDER_DAYS,
   backupAgeDays,
@@ -43,8 +44,9 @@ export function Settings() {
         onSaved={setSaved}
       />
       <BackupSection />
+      <InstallHint />
       <DeleteSection />
-      <section aria-label="About" className="text-xs text-neutral-500">
+      <section aria-label="About" className="text-xs text-neutral-600">
         <h2 className="text-sm font-semibold text-neutral-700">About</h2>
         <p className="mt-1">
           WatIf keeps everything on this device. Nothing you enter is sent anywhere.
@@ -52,6 +54,11 @@ export function Settings() {
         <p className="mt-1">
           Not affiliated with or endorsed by the University of Waterloo. WatIf estimates; your
           instructor&apos;s grading is final.
+        </p>
+        <p className="mt-1">
+          <Link className="underline" to="/privacy">
+            Privacy policy
+          </Link>
         </p>
       </section>
     </main>

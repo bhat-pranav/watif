@@ -95,14 +95,14 @@ describe('term target sheet (golden G7)', () => {
     renderAt(`/t/${termId}`);
     await openSheet('95');
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Out of reach/));
-    fireEvent.click(screen.getByLabelText('Lock BBB 200'));
+    fireEvent.click(screen.getByRole('button', { name: /^Lock BBB 200 at/ }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe('Term complete: 70.0%.'),
     );
     await waitFor(() =>
       expect(useStore.getState().terms[0]?.lockedCourses).toEqual({ [b.id]: 60 }),
     );
-    fireEvent.click(screen.getByLabelText('Unlock BBB 200'));
+    fireEvent.click(screen.getByRole('button', { name: 'Unlock BBB 200' }));
     await waitFor(() => expect(useStore.getState().terms[0]?.lockedCourses).toEqual({}));
     await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/Out of reach/));
   });

@@ -10,3 +10,4 @@ test-results
 # Real outline HTML must never be committed
 fixtures/private/
 **/fixtures/private/
+.lighthouseci

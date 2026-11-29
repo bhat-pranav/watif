@@ -6,6 +6,7 @@ import { AddCourseManual } from './routes/AddCourseManual';
 import { AddPaste } from './routes/AddPaste';
 import { CourseDetail } from './routes/CourseDetail';
 import { ImportReview } from './routes/ImportReview';
+import { Privacy } from './routes/Privacy';
 import { Settings } from './routes/Settings';
 import { ShareView } from './routes/ShareView';
 import { TermDashboard } from './routes/TermDashboard';
@@ -41,6 +42,7 @@ export function App() {
     <Routes>
       <Route path="/" element={<Welcome />} />
       <Route path="/s" element={<ShareView />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route element={<AppShell />}>
         <Route path="/t/:termId" element={<TermDashboard />} />
         <Route path="/t/:termId/add" element={<AddCourse />} />

@@ -197,6 +197,12 @@ export function ShareView() {
           </button>
         </div>
       )}
+      <p className="text-xs text-neutral-600">
+        This link holds the course structure only.{' '}
+        <Link className="underline" to="/privacy">
+          Privacy
+        </Link>
+      </p>
     </main>
   );
 }

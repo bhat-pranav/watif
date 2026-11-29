@@ -159,19 +159,17 @@ export function TermTargetSheet({
             {e.role === 'free' && e.grade !== null && (
               <button
                 className="underline"
-                aria-label={`Lock ${code(e.courseId)}`}
                 onClick={() => void lockCourse(term.id, e.courseId, e.grade)}
               >
-                Lock at {pct(e.grade, d)}
+                Lock {code(e.courseId)} at {pct(e.grade, d)}
               </button>
             )}
             {e.role === 'locked' && (
               <button
                 className="underline"
-                aria-label={`Unlock ${code(e.courseId)}`}
                 onClick={() => void lockCourse(term.id, e.courseId, null)}
               >
-                Unlock
+                Unlock {code(e.courseId)}
               </button>
             )}
           </li>
