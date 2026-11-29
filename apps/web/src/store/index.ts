@@ -3,6 +3,8 @@ import {
   SettingsSchema,
   TermSchema,
   defaultSettings,
+  parseBackup,
+  serializeBackup,
   type Course,
   type ID,
   type Item,
@@ -11,8 +13,10 @@ import {
 } from '@watif/schema';
 import { create } from 'zustand';
 import { db } from '../db/db';
+import { clearLastBackup } from '../lib/backup';
 import { newId } from '../lib/ids';
 import { parseScore } from '../lib/score';
+import { useImportQueue } from './importQueue';
 
 type Season = Term['season'];
 
@@ -34,6 +38,13 @@ interface Actions {
   setItemExcused: (courseId: ID, itemId: ID, excused: boolean) => Promise<void>;
   setAssumedOverride: (courseId: ID, itemId: ID, value: number | null) => Promise<void>;
   setCourseTarget: (courseId: ID, target: number | null) => Promise<void>;
+  updateSettings: (next: Settings) => Promise<void>;
+  /** Backup text for everything on this device. Throws if the data fails validation. */
+  exportBackup: () => Promise<string>;
+  /** Replace all data with a backup. Validates first; throws before touching the database. */
+  restoreBackup: (text: string) => Promise<void>;
+  /** Wipe IndexedDB, caches and service workers; the app returns to first run. */
+  deleteAllData: () => Promise<void>;
 }
 
 const initial: State = { ready: false, terms: [], courses: {}, settings: defaultSettings };
@@ -261,8 +272,70 @@ export const useStore = create<State & Actions>()((set, get) => {
         await saveCourse(target === null ? omit(course, 'target') : { ...course, target });
       });
     },
+
+    updateSettings(next) {
+      return serial(async () => {
+        const valid = SettingsSchema.parse(next);
+        await db.settings.put({ key: 'app', value: valid });
+        set({ settings: valid });
+      });
+    },
+
+    exportBackup() {
+      return serial(async () => {
+        const { terms, courses, settings } = get();
+        return serializeBackup({ terms, courses: Object.values(courses), settings }, now());
+      });
+    },
+
+    restoreBackup(text) {
+      return serial(async () => {
+        const { data } = parseBackup(text);
+        await db.transaction('rw', db.terms, db.courses, db.settings, async () => {
+          await Promise.all([db.terms.clear(), db.courses.clear(), db.settings.clear()]);
+          await db.terms.bulkPut(data.terms);
+          await db.courses.bulkPut(data.courses);
+          await db.settings.put({ key: 'app', value: data.settings });
+        });
+        useImportQueue.getState().clear();
+        set({
+          terms: [...data.terms].sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
+          courses: Object.fromEntries(data.courses.map((c) => [c.id, c])),
+          settings: data.settings,
+        });
+      });
+    },
+
+    deleteAllData() {
+      return serial(async () => {
+        // Clear the tables rather than db.delete(): that would close the Dexie instance.
+        await db.transaction('rw', db.terms, db.courses, db.settings, async () => {
+          await Promise.all([db.terms.clear(), db.courses.clear(), db.settings.clear()]);
+          await db.settings.put({ key: 'app', value: defaultSettings });
+        });
+        useImportQueue.getState().clear();
+        clearLastBackup();
+        await wipeBrowserCaches();
+        set({ ready: true, terms: [], courses: {}, settings: defaultSettings });
+      });
+    },
   };
 });
+
+/** Service workers and Cache Storage, when the browser has them (absent under jsdom). */
+async function wipeBrowserCaches(): Promise<void> {
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+    if (typeof caches !== 'undefined') {
+      await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+    }
+  } catch {
+    // Best effort: the user's data is already gone from IndexedDB.
+  }
+}
 
 /** Test helper: forget hydration and wipe state (and, unless told otherwise, the database). */
 export async function resetStoreForTests(opts: { keepDb?: boolean } = {}): Promise<void> {
